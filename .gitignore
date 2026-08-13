@@ -1,0 +1,10 @@
+# Never publish local Data Loader credentials or runtime output.
+*.key
+config.properties
+*_lastRun.properties
+*.log
+
+# Release artifacts belong in GitHub Releases, not in the main branch.
+*.zip
+*.sha256
+*.md5

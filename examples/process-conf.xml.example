@@ -1,0 +1,22 @@
+<!DOCTYPE beans PUBLIC "-//SPRING//DTD BEAN 2.0//EN"
+    "http://www.springframework.org/dtd/spring-beans-2.0.dtd">
+<beans>
+    <bean id="accountExtractProcess"
+          class="com.salesforce.dataloader.process.ProcessRunner"
+          scope="prototype">
+        <description>Extract Accounts with OAuth Client Credentials Flow.</description>
+        <property name="name" value="accountExtractProcess"/>
+        <property name="configOverrideMap">
+            <map>
+                <!-- Authentication settings are loaded from config.properties. -->
+                <entry key="process.operation" value="extract"/>
+                <entry key="sfdc.entity" value="Account"/>
+                <entry key="sfdc.extractionSOQL" value="SELECT Id, Name FROM Account"/>
+                <entry key="sfdc.useBulkV2Api" value="true"/>
+                <entry key="dataAccess.type" value="csvWrite"/>
+                <entry key="dataAccess.name"
+                       value="C:/Users/username/dataloaderconfig/output/accounts.csv"/>
+            </map>
+        </property>
+    </bean>
+</beans>

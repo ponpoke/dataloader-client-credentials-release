@@ -1,0 +1,16 @@
+# OAuth Client Credentials Flow
+sfdc.oauth.flow=client_credentials
+sfdc.oauth.environment=Sandbox
+
+# Sandbox External Client App
+sfdc.oauth.Sandbox.eca.clientid=YOUR_CONSUMER_KEY
+sfdc.oauth.Sandbox.eca.clientsecret=YOUR_ENCRYPTED_CONSUMER_SECRET
+
+# Key used by Data Loader to decrypt the Consumer Secret.
+# Use forward slashes in .properties files on Windows.
+process.encryptionKeyFile=C:/Users/username/dataloaderconfig/dataloader.key
+
+# Sandbox login endpoint
+sfdc.endpoint=https://test.salesforce.com
+
+# Add the remaining common Data Loader settings required by your jobs.

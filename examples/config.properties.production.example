@@ -1,0 +1,16 @@
+# OAuth Client Credentials Flow
+sfdc.oauth.flow=client_credentials
+sfdc.oauth.environment=Production
+
+# Production External Client App
+sfdc.oauth.Production.eca.clientid=YOUR_CONSUMER_KEY
+sfdc.oauth.Production.eca.clientsecret=YOUR_ENCRYPTED_CONSUMER_SECRET
+
+# Key used by Data Loader to decrypt the Consumer Secret.
+# Use forward slashes in .properties files on Windows.
+process.encryptionKeyFile=C:/Users/username/dataloaderconfig/dataloader.key
+
+# Production login endpoint
+sfdc.endpoint=https://login.salesforce.com
+
+# Add the remaining common Data Loader settings required by your jobs.

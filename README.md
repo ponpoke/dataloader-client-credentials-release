@@ -3,179 +3,276 @@
 > [!IMPORTANT]
 > This is an **unofficial modified build** of Salesforce Data Loader. It is not an official Salesforce release and is not supported by Salesforce.
 
-This distribution adds OAuth 2.0 Client Credentials Flow support to Salesforce Data Loader command-line batch mode.
-
 - Base version: Salesforce Data Loader v67.0.0
-- Upstream project: [forcedotcom/dataloader](https://github.com/forcedotcom/dataloader)
-- Upstream contribution: [forcedotcom/dataloader#1666](https://github.com/forcedotcom/dataloader/pull/1666)
-- Japanese documentation: [README_JA.md](README_JA.md)
+- Upstream: [forcedotcom/dataloader](https://github.com/forcedotcom/dataloader)
+- Upstream contribution: [PR #1666](https://github.com/forcedotcom/dataloader/pull/1666)
+- Japanese guide: [README_JA.md](README_JA.md)
 
-## Download
+## Download and install
 
-Download the ZIP and checksum files from the [latest GitHub Release](https://github.com/ponpoke/dataloader-client-credentials-release/releases/latest).
-
-Release assets:
-
-- `dataloader-client-credentials-v67.0.0.zip`
-- `dataloader-client-credentials-v67.0.0.zip.sha256`
-- `dataloader-client-credentials-v67.0.0.zip.md5`
-
-The MD5 file is supplied only for compatibility. Use SHA-256 to verify integrity.
-
-## Requirements
-
-- Java 17 or later
-- A Salesforce External Client App with OAuth Client Credentials Flow enabled
-- A dedicated Run As / integration user with only the required permissions
-- Data Loader command-line batch configuration
-
-The documented end-to-end validation was performed on Windows with Eclipse Temurin 17.0.19.
-
-## Install on Windows
-
-1. Download and extract the release ZIP.
-2. Optionally verify its SHA-256 checksum:
+1. Download the ZIP and its `.sha256` file from the [latest GitHub Release](https://github.com/ponpoke/dataloader-client-credentials-release/releases/latest).
+2. Verify the downloaded ZIP:
 
    ```powershell
    Get-FileHash .\dataloader-client-credentials-v67.0.0.zip -Algorithm SHA256
    ```
 
-3. Run `install.bat` from the extracted directory.
-4. Complete the normal Data Loader installation.
-5. Locate the installed Data Loader `bin` directory containing `encrypt.bat` and `process.bat`.
+3. Confirm that the output matches the value in `dataloader-client-credentials-v67.0.0.zip.sha256`.
+4. Extract the ZIP.
+5. Run `install.bat` from the extracted directory.
+6. Complete the normal Data Loader installation.
+7. Locate the installed Data Loader `bin` directory containing `encrypt.bat` and `process.bat`.
 
-The package also retains the upstream `install.command`, but this modified authentication flow has been manually validated only with Windows command-line batch mode.
+Requirements:
 
-## Configure Salesforce
+- Java 17 or later
+- A Salesforce External Client App with OAuth Client Credentials Flow enabled
+- A dedicated Run As / integration user with the permissions required by the batch job
+
+The package retains the upstream `install.command`, but this modified authentication flow has been manually validated only with Windows command-line batch mode.
+
+## Summary
+
+Adds OAuth 2.0 Client Credentials Flow support for Data Loader command-line batch mode using External Client App credentials.
+
+Addresses [forcedotcom/dataloader#1658](https://github.com/forcedotcom/dataloader/issues/1658).
+
+## Motivation
+
+Data Loader command-line batch mode currently supports username/password authentication or interactive OAuth authentication.
+
+For unattended service-to-service batch jobs, interactive browser authentication is not suitable. This change adds an opt-in OAuth 2.0 Client Credentials Flow while preserving the existing authentication behavior by default.
+
+## Configuration
+
+Enable the flow with:
+
+```properties
+sfdc.oauth.flow=client_credentials
+
+sfdc.oauth.Production.eca.clientid=<client-id>
+sfdc.oauth.Production.eca.clientsecret=<encrypted-client-secret>
+
+process.encryptionKeyFile=<key-file>
+```
+
+This reuses the existing External Client App configuration and Data Loader encryption mechanisms.
+
+When `sfdc.oauth.flow` is not specified, the existing authentication behavior remains unchanged.
+
+Unsupported non-empty OAuth flow values are rejected with a configuration error.
+
+## Setup and usage
 
 ### 1. Create an External Client App
 
 In Salesforce Setup:
 
-1. Open **External Client App Manager**.
-2. Select **New External Client App** and enter the basic application information.
-3. Enable OAuth.
-4. Add **Manage user data via APIs (`api`)**, or only the OAuth scopes required by your jobs.
-5. Enable **Client Credentials Flow**.
+1. Go to **External Client App Manager**.
+2. Click **New External Client App**.
+3. Configure the basic application information.
+4. Enable OAuth.
+5. Add the `api` OAuth scope.
+6. Enable **Client Credentials Flow**.
 
-Salesforce may require a callback URL while OAuth is being configured. Client Credentials Flow does not use that callback URL during authentication.
+For example:
+
+- **OAuth Scope**: `Manage user data via APIs (api)`
+- **Enable Client Credentials Flow**: Enabled
+
+A callback URL may be required when configuring OAuth, although it is not used by the Client Credentials Flow itself.
 
 ### 2. Configure the Client Credentials policy
 
-Open the External Client App policy and configure:
+Open the External Client App and configure its policy:
 
-- **Enable Client Credentials Flow**: enabled
-- **Run As**: the Salesforce integration user Data Loader will run as
-- **IP Relaxation**: according to your organization's security policy
+- **Enable Client Credentials Flow**: Enabled
+- **Run As**: Select the Salesforce user that Data Loader should run as
+- **IP Relaxation**: Configure according to the organization's security policy
 
-Every Data Loader operation runs with the permissions of the selected **Run As** user. Give that user the required object, field, API, and operation permissions, and no more.
+Data Loader operations run with the permissions of the configured **Run As** user.
+
+That user must therefore have the required object, field, and operation permissions for the Data Loader process.
 
 ### 3. Get the client credentials
 
 From the External Client App settings, obtain:
 
-- **Consumer Key** — used as the client ID and stored as-is
-- **Consumer Secret** — encrypted before it is saved in `config.properties`
+- Consumer Key
+- Consumer Secret
 
-Salesforce labels and setup screens can change. Follow the current Salesforce documentation and your organization's security policies.
+The Consumer Key is used as the client ID.
 
-## Encrypt the Consumer Secret
-
-Run these commands from the installed Data Loader `bin` directory.
+The Consumer Secret should be encrypted using Data Loader's existing `encrypt.bat` utility before storing it in `config.properties`.
 
 ### 4. Create an encryption key
 
-Create the key file used to protect the Consumer Secret:
+From the Data Loader `bin` directory:
 
 ```powershell
 .\encrypt.bat -k "C:\Users\username\dataloaderconfig\dataloader.key"
 ```
 
-Store this key securely and never commit it to source control.
+This creates the encryption key used to protect the Consumer Secret.
+
+The key file should be stored securely and must not be committed to source control.
 
 ### 5. Encrypt the Consumer Secret
+
+Encrypt the Consumer Secret:
 
 ```powershell
 .\encrypt.bat -e "YOUR_CONSUMER_SECRET" "C:\Users\username\dataloaderconfig\dataloader.key"
 ```
 
-Copy the encrypted output into `config.properties`. Only the Consumer Secret is encrypted; the Consumer Key is stored as-is. Do not store the plaintext Consumer Secret in the file.
+Copy the encrypted output into `config.properties`.
 
-## Configure `config.properties`
+Only the Consumer Secret is encrypted. The Consumer Key is stored as-is.
 
-### 6. Production configuration
+### 6. Configure `config.properties`
 
-Copy [examples/config.properties.production.example](examples/config.properties.production.example) to your private Data Loader configuration directory as `config.properties`, then replace only the placeholders.
+Production example:
 
 ```properties
 sfdc.oauth.flow=client_credentials
 sfdc.oauth.environment=Production
+
 sfdc.oauth.Production.eca.clientid=YOUR_CONSUMER_KEY
 sfdc.oauth.Production.eca.clientsecret=YOUR_ENCRYPTED_CONSUMER_SECRET
+
 process.encryptionKeyFile=C:/Users/username/dataloaderconfig/dataloader.key
 sfdc.endpoint=https://login.salesforce.com
 ```
 
-For Client Credentials Flow, `sfdc.username` and `sfdc.password` are not required.
+A copyable file is available at [examples/config.properties.production.example](examples/config.properties.production.example).
 
-Forward slashes are recommended for Windows paths inside Java `.properties` files. If you use backslashes, escape each one:
+Using `/` in Windows paths is recommended in Java `.properties` files.
+
+Alternatively, backslashes must be escaped:
 
 ```properties
 process.encryptionKeyFile=C:\\Users\\username\\dataloaderconfig\\dataloader.key
 ```
 
-### Sandbox configuration
+For Client Credentials Flow, `sfdc.username` and `sfdc.password` are not required.
 
-Use [examples/config.properties.sandbox.example](examples/config.properties.sandbox.example):
+For a Sandbox, use the Sandbox-specific settings:
 
 ```properties
 sfdc.oauth.flow=client_credentials
 sfdc.oauth.environment=Sandbox
+
 sfdc.oauth.Sandbox.eca.clientid=YOUR_CONSUMER_KEY
 sfdc.oauth.Sandbox.eca.clientsecret=YOUR_ENCRYPTED_CONSUMER_SECRET
+
 process.encryptionKeyFile=C:/Users/username/dataloaderconfig/dataloader.key
 sfdc.endpoint=https://test.salesforce.com
 ```
 
-## Configure a batch process
+A copyable file is available at [examples/config.properties.sandbox.example](examples/config.properties.sandbox.example).
 
-Authentication settings can remain in the shared `config.properties`. Existing job definitions generally do not need authentication entries.
+Authentication settings can remain in the shared `config.properties`. An Account extract example is provided in [examples/process-conf.xml.example](examples/process-conf.xml.example). Adjust its output path, SOQL, object, and operation for your environment.
 
-An extract example is provided in [examples/process-conf.xml.example](examples/process-conf.xml.example). Adjust the output path, SOQL, object, and operation for your environment.
+If a property exists in both `process-conf.xml` and `config.properties`, the process-level value takes precedence. Remove old `sfdc.username` and `sfdc.password` overrides from the selected process when using Client Credentials Flow.
 
-If the same property exists in `process-conf.xml` and `config.properties`, the process-level value takes precedence. Remove old `sfdc.username` and `sfdc.password` overrides from the selected process when using Client Credentials Flow.
+### 7. Run the existing batch process
 
-## Run
-
-From the installed Data Loader `bin` directory:
+Existing Data Loader command-line invocation remains unchanged:
 
 ```powershell
-.\process.bat "C:\Users\username\dataloaderconfig" accountExtractProcess
+.\process.bat "C:\Users\username\dataloaderconfig" accountInsert
 ```
 
-The second argument must match a bean ID in `process-conf.xml`. For the included example, it is `accountExtractProcess`. An existing process such as `csvAccountExtractProcess` can be run in the same way:
+For example, an extract process can be run with:
 
 ```powershell
 .\process.bat "C:\Users\username\dataloaderconfig" csvAccountExtractProcess
 ```
 
-When `sfdc.oauth.flow=client_credentials` is set, Data Loader obtains an access token with the configured External Client App credentials and passes the returned token and instance URL to its existing API session handling.
+The second argument must match a bean ID in `process-conf.xml`. The included [example process configuration](examples/process-conf.xml.example) uses `accountExtractProcess`:
 
-Successful authentication writes this message before normal Salesforce session establishment:
+```powershell
+.\process.bat "C:\Users\username\dataloaderconfig" accountExtractProcess
+```
+
+On successful authentication, the log contains:
 
 ```text
 OAuth Client Credentials Flow completed successfully using External Client App
 ```
 
+followed by the normal Salesforce session establishment.
+
 No interactive browser login or username/password authentication is required.
 
-## Compatibility
+## Implementation
 
-- No `sfdc.oauth.flow`: existing authentication behavior remains unchanged.
-- `sfdc.oauth.flow=client_credentials`: Client Credentials Flow is used.
-- Any other non-empty value: configuration fails explicitly.
+- Adds `sfdc.oauth.flow=client_credentials` as a read-only configuration option.
+- Reuses the existing External Client App client ID and encrypted client secret configuration.
+- Exchanges the configured client credentials at the Salesforce OAuth token endpoint.
+- Passes the returned access token and instance URL into the existing Data Loader session flow.
+- Skips username/password requirements only when Client Credentials Flow is explicitly selected.
+- Rejects unsupported explicit OAuth flow values.
+- Preserves the existing authentication behavior when `sfdc.oauth.flow` is not configured.
+- Adds tests for successful token exchange, missing client secret, rejected token requests, and read-only configuration behavior.
 
-This change targets unattended command-line batch execution. It does not add a new interactive UI login option.
+## Test results
+
+Tested with Eclipse Temurin JDK 17.0.19 on Windows.
+
+Client Credentials related tests:
+
+- `AppConfigEdgeTest`: 8/8 passed
+- `OAuthClientCredentialsFlowTest`: 3/3 passed
+
+Full unit test suite (`mvn clean package`, using UTF-8 and an English JVM locale):
+
+- Tests run: 234
+- Failures: 1
+- Errors: 0
+- Skipped: 1
+
+The remaining failure is the pre-existing Windows-specific `AppUtilTest.testExec` test. It attempts to execute `echo` directly, but `echo` is a Windows shell built-in rather than a standalone executable.
+
+That test is unchanged by this pull request.
+
+No failures were observed in tests related to this change.
+
+## Manual E2E validation
+
+Validated against a Salesforce org using:
+
+- External Client App
+- OAuth 2.0 Client Credentials Flow
+- Encrypted client secret
+- Windows command-line batch mode
+- Existing `process.bat` command
+- Bulk API 2.0 query
+
+Result:
+
+- OAuth Client Credentials Flow completed successfully
+- Salesforce session established successfully
+- API v67.0 operation executed
+- 83 Account records extracted
+- 83 successes
+- 0 errors
+- No interactive browser login
+- No username/password authentication
+
+## Backward compatibility
+
+This feature is opt-in.
+
+When:
+
+```properties
+sfdc.oauth.flow=client_credentials
+```
+
+is not configured, Data Loader continues to use the existing authentication behavior.
+
+Existing username/password authentication and interactive OAuth behavior are unchanged.
 
 ## Security
 
@@ -186,25 +283,6 @@ This change targets unattended command-line batch execution. It does not add a n
 - Rotate credentials according to your organization's policy.
 - Review the patch and build provenance before deploying this unofficial binary.
 
-## Validation
-
-Automated validation with Eclipse Temurin JDK 17.0.19 on Windows:
-
-- `AppConfigEdgeTest`: 8/8 passed
-- `OAuthClientCredentialsFlowTest`: 3/3 passed
-- Full unit suite: 234 run, 1 failure, 0 errors, 1 skipped
-- The remaining unchanged failure is `AppUtilTest.testExec`, which attempts to execute the Windows shell built-in `echo` as a standalone executable.
-
-Manual end-to-end validation against a Salesforce org:
-
-- External Client App and encrypted Consumer Secret
-- Windows `process.bat` batch execution
-- Bulk API 2.0 Account query
-- OAuth session established without browser login or username/password authentication
-- 83 records extracted, 83 successes, 0 errors
-
-See [BUILD_VALIDATION.md](BUILD_VALIDATION.md) for provenance and detailed validation notes.
-
 ## Source and license
 
-The exact source change is available under [patches](patches/) and in [PR #1666](https://github.com/forcedotcom/dataloader/pull/1666). Salesforce Data Loader's upstream license is reproduced in [LICENSE](LICENSE).
+The exact source change is available in [patches/0001-add-oauth-client-credentials-flow-for-batch-mode.patch](patches/0001-add-oauth-client-credentials-flow-for-batch-mode.patch) and [PR #1666](https://github.com/forcedotcom/dataloader/pull/1666). Build details are recorded in [BUILD_VALIDATION.md](BUILD_VALIDATION.md). The upstream license is reproduced in [LICENSE](LICENSE).

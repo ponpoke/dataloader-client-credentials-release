@@ -10,18 +10,11 @@
 
 ## ダウンロードとインストール
 
-1. [最新のGitHub Release](https://github.com/ponpoke/dataloader-client-credentials-release/releases/latest)からZIPと `.sha256` ファイルをダウンロードします。
-2. ダウンロードしたZIPを検証します。
-
-   ```powershell
-   Get-FileHash .\dataloader-client-credentials-v67.0.0.zip -Algorithm SHA256
-   ```
-
-3. 出力値が `dataloader-client-credentials-v67.0.0.zip.sha256` の値と一致することを確認します。
-4. ZIPを展開します。
-5. 展開したフォルダーの `install.bat` を実行します。
-6. 通常のData Loaderと同様にインストールを完了します。
-7. インストール先で `encrypt.bat` と `process.bat` があるData Loaderの `bin` フォルダーを確認します。
+1. [最新のGitHub Release](https://github.com/ponpoke/dataloader-client-credentials-release/releases/latest)から `dataloader-client-credentials-v67.0.0.zip` をダウンロードします。
+2. ZIPを展開します。
+3. 展開したフォルダーの `install.bat` を実行します。
+4. 通常のData Loaderと同様にインストールを完了します。
+5. インストール先で `encrypt.bat` と `process.bat` があるData Loaderの `bin` フォルダーを確認します。
 
 必要条件:
 

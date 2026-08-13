@@ -48,13 +48,34 @@ The package also retains the upstream `install.command`, but this modified authe
 
 ## Configure Salesforce
 
-In Salesforce, create an External Client App and configure it for unattended API access:
+### 1. Create an External Client App
 
-1. Enable OAuth.
-2. Grant only the OAuth scopes required for the intended Data Loader operations.
-3. Enable Client Credentials Flow.
-4. Configure the Run As user.
-5. Record the Consumer Key (client ID) and Consumer Secret.
+In Salesforce Setup:
+
+1. Open **External Client App Manager**.
+2. Select **New External Client App** and enter the basic application information.
+3. Enable OAuth.
+4. Add **Manage user data via APIs (`api`)**, or only the OAuth scopes required by your jobs.
+5. Enable **Client Credentials Flow**.
+
+Salesforce may require a callback URL while OAuth is being configured. Client Credentials Flow does not use that callback URL during authentication.
+
+### 2. Configure the Client Credentials policy
+
+Open the External Client App policy and configure:
+
+- **Enable Client Credentials Flow**: enabled
+- **Run As**: the Salesforce integration user Data Loader will run as
+- **IP Relaxation**: according to your organization's security policy
+
+Every Data Loader operation runs with the permissions of the selected **Run As** user. Give that user the required object, field, API, and operation permissions, and no more.
+
+### 3. Get the client credentials
+
+From the External Client App settings, obtain:
+
+- **Consumer Key** — used as the client ID and stored as-is
+- **Consumer Secret** — encrypted before it is saved in `config.properties`
 
 Salesforce labels and setup screens can change. Follow the current Salesforce documentation and your organization's security policies.
 
@@ -62,21 +83,27 @@ Salesforce labels and setup screens can change. Follow the current Salesforce do
 
 Run these commands from the installed Data Loader `bin` directory.
 
-Create a key file:
+### 4. Create an encryption key
 
-```bat
-encrypt.bat -k "C:\Users\username\dataloaderconfig\dataloader.key"
+Create the key file used to protect the Consumer Secret:
+
+```powershell
+.\encrypt.bat -k "C:\Users\username\dataloaderconfig\dataloader.key"
 ```
 
-Encrypt the Consumer Secret:
+Store this key securely and never commit it to source control.
 
-```bat
-encrypt.bat -e "YOUR_CONSUMER_SECRET" "C:\Users\username\dataloaderconfig\dataloader.key"
+### 5. Encrypt the Consumer Secret
+
+```powershell
+.\encrypt.bat -e "YOUR_CONSUMER_SECRET" "C:\Users\username\dataloaderconfig\dataloader.key"
 ```
 
-Store the encrypted output in `config.properties`. Do not store the plaintext Consumer Secret there.
+Copy the encrypted output into `config.properties`. Only the Consumer Secret is encrypted; the Consumer Key is stored as-is. Do not store the plaintext Consumer Secret in the file.
 
-## Production configuration
+## Configure `config.properties`
+
+### 6. Production configuration
 
 Copy [examples/config.properties.production.example](examples/config.properties.production.example) to your private Data Loader configuration directory as `config.properties`, then replace only the placeholders.
 
@@ -89,9 +116,15 @@ process.encryptionKeyFile=C:/Users/username/dataloaderconfig/dataloader.key
 sfdc.endpoint=https://login.salesforce.com
 ```
 
-Use forward slashes for Windows paths inside `.properties` files.
+For Client Credentials Flow, `sfdc.username` and `sfdc.password` are not required.
 
-## Sandbox configuration
+Forward slashes are recommended for Windows paths inside Java `.properties` files. If you use backslashes, escape each one:
+
+```properties
+process.encryptionKeyFile=C:\\Users\\username\\dataloaderconfig\\dataloader.key
+```
+
+### Sandbox configuration
 
 Use [examples/config.properties.sandbox.example](examples/config.properties.sandbox.example):
 
@@ -116,11 +149,25 @@ If the same property exists in `process-conf.xml` and `config.properties`, the p
 
 From the installed Data Loader `bin` directory:
 
-```bat
-process.bat "C:\Users\username\dataloaderconfig" accountExtractProcess
+```powershell
+.\process.bat "C:\Users\username\dataloaderconfig" accountExtractProcess
+```
+
+The second argument must match a bean ID in `process-conf.xml`. For the included example, it is `accountExtractProcess`. An existing process such as `csvAccountExtractProcess` can be run in the same way:
+
+```powershell
+.\process.bat "C:\Users\username\dataloaderconfig" csvAccountExtractProcess
 ```
 
 When `sfdc.oauth.flow=client_credentials` is set, Data Loader obtains an access token with the configured External Client App credentials and passes the returned token and instance URL to its existing API session handling.
+
+Successful authentication writes this message before normal Salesforce session establishment:
+
+```text
+OAuth Client Credentials Flow completed successfully using External Client App
+```
+
+No interactive browser login or username/password authentication is required.
 
 ## Compatibility
 

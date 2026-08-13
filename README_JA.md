@@ -46,13 +46,34 @@ Salesforce Data Loaderのコマンドライン・バッチモードで、OAuth 2
 
 ## Salesforce側の準備
 
-SalesforceでExternal Client Appを作成し、無人API実行用に設定します。
+### 1. External Client Appを作成する
 
-1. OAuthを有効化します。
-2. Data Loaderの処理に必要なOAuth scopeだけを許可します。
-3. Client Credentials Flowを有効化します。
-4. Run As Userを設定します。
-5. Consumer Key（Client ID）とConsumer Secretを取得します。
+Salesforce Setupで次のように設定します。
+
+1. **External Client App Manager**を開きます。
+2. **New External Client App**を選択し、基本情報を入力します。
+3. OAuthを有効化します。
+4. **Manage user data via APIs (`api`)**、またはジョブに必要なOAuth scopeだけを追加します。
+5. **Client Credentials Flow**を有効化します。
+
+OAuth設定時にcallback URLの入力を求められる場合がありますが、Client Credentials Flowの認証処理では使用しません。
+
+### 2. Client Credentialsポリシーを設定する
+
+External Client Appのポリシーを開き、次を設定します。
+
+- **Enable Client Credentials Flow**: 有効
+- **Run As**: Data Loaderの実行主体となるSalesforce Integration User
+- **IP Relaxation**: 組織のセキュリティポリシーに従って設定
+
+Data Loaderのすべての処理は、選択した**Run As**ユーザーの権限で実行されます。そのユーザーに必要なオブジェクト、項目、API、操作権限だけを付与してください。
+
+### 3. Client Credentialsを取得する
+
+External Client Appの設定から次を取得します。
+
+- **Consumer Key** — Client IDとして暗号化せずに保存
+- **Consumer Secret** — 暗号化してから `config.properties` に保存
 
 Salesforceの画面や名称は更新される可能性があります。現在のSalesforceドキュメントと組織のセキュリティポリシーに従ってください。
 
@@ -60,21 +81,27 @@ Salesforceの画面や名称は更新される可能性があります。現在�
 
 インストールしたData Loaderの `bin` フォルダーで実行します。
 
-鍵ファイルを作成します。
+### 4. 暗号鍵を作成する
 
-```bat
-encrypt.bat -k "C:\Users\username\dataloaderconfig\dataloader.key"
+Consumer Secretを保護する鍵ファイルを作成します。
+
+```powershell
+.\encrypt.bat -k "C:\Users\username\dataloaderconfig\dataloader.key"
 ```
 
-Consumer Secretを暗号化します。
+鍵ファイルは安全に保管し、ソース管理には絶対に登録しないでください。
 
-```bat
-encrypt.bat -e "YOUR_CONSUMER_SECRET" "C:\Users\username\dataloaderconfig\dataloader.key"
+### 5. Consumer Secretを暗号化する
+
+```powershell
+.\encrypt.bat -e "YOUR_CONSUMER_SECRET" "C:\Users\username\dataloaderconfig\dataloader.key"
 ```
 
-表示された暗号化済み文字列を `config.properties` に設定します。平文のConsumer Secretは保存しないでください。
+表示された暗号化済み文字列を `config.properties` に設定します。暗号化するのはConsumer Secretだけです。Consumer Keyはそのまま保存します。平文のConsumer Secretはファイルに保存しないでください。
 
-## Production設定
+## `config.properties` の設定
+
+### 6. Production設定
 
 [examples/config.properties.production.example](examples/config.properties.production.example)を非公開の設定フォルダーへコピーし、ファイル名を `config.properties` にしてプレースホルダーを置換します。
 
@@ -87,9 +114,15 @@ process.encryptionKeyFile=C:/Users/username/dataloaderconfig/dataloader.key
 sfdc.endpoint=https://login.salesforce.com
 ```
 
-`.properties` 内のWindowsパスには `/` を使用してください。
+Client Credentials Flowでは、`sfdc.username` と `sfdc.password` は不要です。
 
-## Sandbox設定
+Javaの `.properties` 内では、Windowsパスにも `/` を使用することを推奨します。バックスラッシュを使う場合は1文字ずつエスケープします。
+
+```properties
+process.encryptionKeyFile=C:\\Users\\username\\dataloaderconfig\\dataloader.key
+```
+
+### Sandbox設定
 
 [examples/config.properties.sandbox.example](examples/config.properties.sandbox.example)を使用します。
 
@@ -114,11 +147,25 @@ sfdc.endpoint=https://test.salesforce.com
 
 インストールしたData Loaderの `bin` フォルダーで実行します。
 
-```bat
-process.bat "C:\Users\username\dataloaderconfig" accountExtractProcess
+```powershell
+.\process.bat "C:\Users\username\dataloaderconfig" accountExtractProcess
+```
+
+第2引数は `process-conf.xml` のbean IDと一致させます。同梱例では `accountExtractProcess` です。既存の `csvAccountExtractProcess` を実行する場合も呼び出し方は変わりません。
+
+```powershell
+.\process.bat "C:\Users\username\dataloaderconfig" csvAccountExtractProcess
 ```
 
 `sfdc.oauth.flow=client_credentials` が設定されている場合、External Client Appの資格情報でaccess tokenを取得し、返されたtokenとinstance URLを既存のData Loader APIセッション処理へ渡します。
+
+認証に成功すると、通常のSalesforceセッション確立ログの前に次のメッセージが出力されます。
+
+```text
+OAuth Client Credentials Flow completed successfully using External Client App
+```
+
+ブラウザーによる対話ログインやusername/password認証は不要です。
 
 ## 後方互換性
 
